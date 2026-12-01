@@ -14,7 +14,23 @@
   boot.loader.efi.canTouchEfiVariables = true;
 
   # Use latest kernel.
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  # The `virtualbox` entry adapts the VirtualBox kernel-module package to the
+  # virtualbox-host module: nixpkgs e713fda renamed the package's input to
+  # `virtualboxHardened`, but the module still overrides it as `virtualbox`.
+  # Both names are accepted, and the package's own argument name is detected,
+  # so this keeps working if either side changes.
+  boot.kernelPackages = pkgs.linuxPackages_latest.extend (kself: ksuper: {
+    virtualbox = pkgs.lib.makeOverridable (
+      { virtualbox ? null, virtualboxHardened ? virtualbox }:
+      let
+        arg =
+          if pkgs.lib.functionArgs ksuper.virtualbox.override ? virtualboxHardened
+          then "virtualboxHardened" else "virtualbox";
+      in
+      if virtualboxHardened == null then ksuper.virtualbox
+      else ksuper.virtualbox.override { ${arg} = virtualboxHardened; }
+    ) { };
+  });
 
   boot.initrd.luks.devices."luks-88737d29-779b-4d69-a7e6-7ca12838b8b3".device = "/dev/disk/by-uuid/88737d29-779b-4d69-a7e6-7ca12838b8b3";
   networking.hostName = "avalon"; 
@@ -69,7 +85,6 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
   };
 
   # Define user account.
