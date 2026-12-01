@@ -9,7 +9,7 @@
   programs.rofi = {
     enable = true;
     theme = "gruvbox-dark";
-    terminal = "${pkgs.xfce4-terminal}";
+    settings.terminal = "${pkgs.xfce4-terminal}";
   };
 
   home.packages = with pkgs; [
