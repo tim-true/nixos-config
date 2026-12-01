@@ -28,18 +28,27 @@
     onefetch
     powertop
     vim
+    xclip
+
+    # Audio: run JACK apps via `pw-jack <app>` (replaces deprecated
+    # services.pipewire.jack.enable, which set LD_LIBRARY_PATH globally).
+    pipewire.jack
 
     # Development
     claude-code
     claude-monitor
-    code
+    # TEMP (2026-11-10): nixpkgs f4a03c0 sets RUSTONIG_SYSTEM_LIBONIG but omits
+    # oniguruma from buildInputs, so onig_sys fails. Drop once fixed upstream.
+    (code.overrideAttrs (old: {
+      buildInputs = (old.buildInputs or [ ]) ++ [ oniguruma ];
+    }))
     docker
     gcc
     gnumake
-    jetbrains.clion
     jetbrains.idea
     jetbrains.pycharm
     nodejs
+    python3
     zed-editor
     sublime-merge
     sublime4
@@ -81,7 +90,19 @@
     # Office & Productivity
     libreoffice
     onlyoffice-desktopeditors
-    (obsidian.override { commandLineArgs = "--no-sandbox --disable-gpu"; })
+    # Electron 45.4.1 can pass `frame = null` to webRequest handlers; Obsidian
+    # 1.15.1's app:// origin check reads `frame.origin` and crashes the main
+    # process. Treat a missing frame as "not our origin" (request denied).
+    # --replace-quiet: becomes a no-op once Obsidian changes this code.
+    ((obsidian.override { commandLineArgs = "--no-sandbox --disable-gpu"; }).overrideAttrs (old: {
+      postInstall = (old.postInstall or "") + ''
+        asar extract $out/share/obsidian/obsidian.asar obsidian-src
+        substituteInPlace obsidian-src/main.js --replace-quiet 'C=d.origin,' 'C=d?.origin,'
+        chmod u+w $out/share/obsidian/obsidian.asar
+        asar pack obsidian-src $out/share/obsidian/obsidian.asar
+        chmod 444 $out/share/obsidian/obsidian.asar
+      '';
+    }))
 
     # System Utilities
     # NOTE: fwupd (the `fwupdmgr` CLI) is installed by `services.fwupd.enable`
